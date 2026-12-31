@@ -570,16 +570,18 @@ inline void run() {
   TestUART dc_uart;
   SamsungWasherComponent dc_washer;
   text_sensor::TextSensor dc_display;
+  binary_sensor::BinarySensor dc_lock;
   dc_washer.set_uart_parent(&dc_uart);
   dc_washer.set_model(WasherModel::DC92_02392H);
   dc_washer.set_displayed_time_text_sensor(&dc_display);
+  dc_washer.set_lock_indicator_binary_sensor(&dc_lock);
   const auto dc_lit = wf_hex("5AA5C018001E005C0100010001DE80B900820000000000FF0000000000230055E4");
   const auto dc_dark = wf_hex("5AA5C018001E005C010001000180808000800000000000FF000000000023008772");
   feed(dc_washer, dc_uart, dc_lit);
-  assert(dc_display.state == "dC");
+  assert(dc_display.state == "dC" && dc_lock.has_state() && !dc_lock.state);
   delay(500);
   feed(dc_washer, dc_uart, dc_dark);
-  assert(dc_display.state == "dC");
+  assert(dc_display.state == "dC" && !dc_lock.state);
   feed(dc_washer, dc_uart, dc_lit);
   delay(1100);
   feed(dc_washer, dc_uart, dc_dark);  // Dark for over a second: no longer the flashing code.

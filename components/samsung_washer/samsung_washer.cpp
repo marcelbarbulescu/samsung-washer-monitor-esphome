@@ -283,6 +283,22 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
   if (program != nullptr)
     publish_text(this->program_indicator_text_sensor_, program);
 
+  // Non-time text (such as dC) flashes at 1 Hz with all three digits dark while the panel stays lit;
+  // hold it across a dark half of up to 1 s.
+  static constexpr uint32_t kTextHoldMs = 1000;
+  if (panel_blank || std::string_view(status) == "Completed") {
+    this->held_text_[0] = '\0';
+  } else if (((p[11] | p[13] | p[15]) & 0x7f) != 0) {
+    if (delay_hours >= 0 || minutes >= 0) {
+      this->held_text_[0] = '\0';
+    } else {
+      washer_dc92_02395a_display_text(p[11], p[13], p[15], this->held_text_);
+    }
+    this->digits_lit_ms_ = now;
+  } else if (now - this->digits_lit_ms_ >= kTextHoldMs) {
+    this->held_text_[0] = '\0';
+  }
+
   const int col1 = washer_dc92_02395a_temperature(p[4], p[6], p[8], p[10], p[12]);
   const int col2 = washer_dc92_02395a_bar_level(p[3]);
   const int col3 = washer_dc92_02395a_bar_level(p[5]);
@@ -318,8 +334,10 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
     publish_text(this->spin_selection_text_sensor_, washer_dc92_02395a_spin_text(col3));
     publish_text(this->soil_selection_text_sensor_, washer_dc92_02395a_soil_text(col4));
     // Byte 17 washer icons (left to right): bit 0 = add garment, bit 1 = door lock, bit 2 = self clean reminder, bit 3 = child lock.
+    // dC flashes the door-lock icon at 1 Hz while the door is open; keep Door Lock off during dC.
     publish_binary(this->add_garment_indicator_binary_sensor_, p[17] & 0x01);
-    publish_binary(this->lock_indicator_binary_sensor_, p[17] & 0x02);
+    publish_binary(this->lock_indicator_binary_sensor_,
+                   (p[17] & 0x02) != 0 && std::string_view(this->held_text_) != "dC");
     publish_binary(this->self_clean_indicator_binary_sensor_, p[17] & 0x04);
     if (settings_shown)
       publish_binary(this->child_lock_indicator_binary_sensor_, p[17] & 0x08);
@@ -340,21 +358,6 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
     }
   }
 
-  // Non-time text (such as dC) flashes at 1 Hz with all three digits dark while the panel stays lit;
-  // hold it across a dark half of up to 1 s.
-  static constexpr uint32_t kTextHoldMs = 1000;
-  if (panel_blank || std::string_view(status) == "Completed") {
-    this->held_text_[0] = '\0';
-  } else if (((p[11] | p[13] | p[15]) & 0x7f) != 0) {
-    if (delay_hours >= 0 || minutes >= 0) {
-      this->held_text_[0] = '\0';
-    } else {
-      washer_dc92_02395a_display_text(p[11], p[13], p[15], this->held_text_);
-    }
-    this->digits_lit_ms_ = now;
-  } else if (now - this->digits_lit_ms_ >= kTextHoldMs) {
-    this->held_text_[0] = '\0';
-  }
   char display[32];
   if (end_glyph)
     snprintf(display, sizeof(display), "End");
