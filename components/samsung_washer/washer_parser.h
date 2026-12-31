@@ -201,11 +201,15 @@ class WasherDc9202395aCycleStatus {
 };
 
 // Bytes 3 through 22 hold the panel lights and digits. Captured Off and Completed
-// frames leave that range clear, except byte 17 bit 1 (0x02, door lock), which stays
-// lit while a spinning drum brakes to a stop before unlocking after Power is pressed.
+// frames leave that range clear, except washer door lock (byte 17 bit 1, while a
+// spinning drum brakes to a stop) and the post-cycle 40-wash Self Clean reminder
+// (byte 17 bit 2, alone or with the Self Clean dial LED on byte 14 bit 6).
 inline bool washer_dc92_02395a_panel_blank(const uint8_t *frame, bool ignore_door_lock = true) {
+  const bool sc_icon = ignore_door_lock && (frame[17] & 0x04) != 0;
   for (int i = 3; i <= 22; ++i) {
-    const uint8_t value = (i == 17 && ignore_door_lock) ? uint8_t(frame[i] & ~0x02) : frame[i];
+    uint8_t value = frame[i];
+    if (i == 14 && sc_icon) value &= ~0x40;
+    if (i == 17 && ignore_door_lock) value &= ~0x06;
     if (value != 0) return false;
   }
   return true;

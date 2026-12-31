@@ -94,6 +94,7 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
   uint32_t filter_check_ms_{0};
   uint32_t wrinkle_prevent_ms_{0};
   uint32_t digits_lit_ms_{0};
+  uint32_t self_clean_ms_{0};
   char held_text_[4]{};
   bool has_primary_frame_{false};
   bool blank_pending_{false};
@@ -102,6 +103,7 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
   bool wrinkle_prevent_active_{false};
   bool filter_check_active_{false};
   bool delay_light_{false};
+  bool self_clean_active_{false};
   const char *last_stage_{"None"};
 
   std::vector<uint8_t> primary_raw_buf_{};

@@ -89,6 +89,7 @@ void SamsungWasherComponent::loop() {
 }
 
 void SamsungWasherComponent::reset_tracking_() {
+  this->self_clean_active_ = false;
   this->blank_pending_ = false;
   this->panel_on_known_ = false;
   this->wrinkle_prevent_active_ = false;
@@ -280,7 +281,7 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
   } else {
     program = washer_dc92_02395a_program(p[6], p[8], p[10], p[12], p[14]);
   }
-  if (program != nullptr)
+  if (!panel_blank && program != nullptr)
     publish_text(this->program_indicator_text_sensor_, program);
 
   // Non-time text (such as dC) flashes at 1 Hz with all three digits dark while the panel stays lit;
@@ -335,10 +336,20 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
     publish_text(this->soil_selection_text_sensor_, washer_dc92_02395a_soil_text(col4));
     // Byte 17 washer icons (left to right): bit 0 = add garment, bit 1 = door lock, bit 2 = self clean reminder, bit 3 = child lock.
     // dC flashes the door-lock icon at 1 Hz while the door is open; keep Door Lock off during dC.
+    // The Self Clean reminder icon blinks at 1 Hz; hold it across the dark half.
+    static constexpr uint32_t kSelfCleanHoldMs = 2500;
+    if (std::string_view(status) == "Off") {
+      this->self_clean_active_ = false;
+    } else if ((p[17] & 0x04) != 0) {
+      this->self_clean_active_ = true;
+      this->self_clean_ms_ = now;
+    } else if (this->self_clean_active_ && now - this->self_clean_ms_ >= kSelfCleanHoldMs) {
+      this->self_clean_active_ = false;
+    }
     publish_binary(this->add_garment_indicator_binary_sensor_, p[17] & 0x01);
     publish_binary(this->lock_indicator_binary_sensor_,
                    (p[17] & 0x02) != 0 && std::string_view(this->held_text_) != "dC");
-    publish_binary(this->self_clean_indicator_binary_sensor_, p[17] & 0x04);
+    publish_binary(this->self_clean_indicator_binary_sensor_, this->self_clean_active_);
     if (settings_shown)
       publish_binary(this->child_lock_indicator_binary_sensor_, p[17] & 0x08);
     publish_binary(this->pre_soak_indicator_binary_sensor_, p[3] & 0x20);

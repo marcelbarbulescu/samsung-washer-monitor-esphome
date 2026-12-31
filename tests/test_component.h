@@ -551,6 +551,54 @@ inline void run() {
   feed(wf, wf_uart, sign_dc92(multi_prog_zero));
   assert(wf_status.state == "Unknown");
 
+  // Self Clean reminder: the 1 Hz icon blink is held, and a post-cycle reminder frame blinking the icon
+  // (alone or with the Self Clean dial LED) on an otherwise dark panel neither ends Completed nor overwrites
+  // the completed cycle's Program.
+  TestUART sc_uart;
+  SamsungWasherComponent sc;
+  text_sensor::TextSensor sc_status, sc_program, sc_display;
+  binary_sensor::BinarySensor sc_self_clean, sc_alarm;
+  sc.set_uart_parent(&sc_uart);
+  sc.set_model(WasherModel::DC92_02392H);
+  sc.set_cycle_status_text_sensor(&sc_status);
+  sc.set_program_indicator_text_sensor(&sc_program);
+  sc.set_displayed_time_text_sensor(&sc_display);
+  sc.set_self_clean_indicator_binary_sensor(&sc_self_clean);
+  sc.set_alarm_binary_sensor(&sc_alarm);
+  auto reminder = temperature_1;
+  reminder[17] |= 0x04;
+  reminder = sign_dc92(reminder);
+  feed(sc, sc_uart, temperature_1);
+  assert(!sc_self_clean.state && sc_alarm.state);
+  feed(sc, sc_uart, reminder);
+  assert(sc_self_clean.state && sc_program.state == "Normal");
+  delay(1000);
+  feed(sc, sc_uart, temperature_1);  // Dark half of the blink.
+  assert(sc_self_clean.state);
+  delay(2600);
+  feed(sc, sc_uart, temperature_1);
+  assert(!sc_self_clean.state);
+  feed(sc, sc_uart, door_unlocked);  // End-of-cycle "0".
+  assert(sc_status.state == "Completed" && sc_program.state == "Normal");
+  auto icon_only = wf_hex("5AA5C00000000000000000000000000000000000000000FF0000000000230054D2");
+  icon_only[17] = 0x04;
+  auto icon_and_dial = icon_only;
+  icon_and_dial[14] = 0x40;
+  icon_only = sign_dc92(icon_only);
+  icon_and_dial = sign_dc92(icon_and_dial);
+  feed(sc, sc_uart, icon_only);
+  assert(sc_status.state == "Completed" && sc_program.state == "Normal" && sc_self_clean.state && sc_alarm.state);
+  feed(sc, sc_uart, wf_hex("5AA5C00000000000000000000000000000000000000000FF0000000000230054D2"));
+  feed(sc, sc_uart, icon_and_dial);
+  feed(sc, sc_uart, wf_hex("5AA5C00000000000000000000000000000000000000000FF0000000000230054D2"));
+  assert(sc_status.state == "Completed" && sc_program.state == "Normal" && sc_self_clean.state);
+  // Powering off clears the held reminder immediately without waiting 2.5 s.
+  feed(sc, sc_uart, powered_off);
+  assert(sc_status.state == "Off" && !sc_self_clean.state);
+  // Selecting the Self Clean program does not light the reminder icon (capture from #3).
+  feed(sc, sc_uart, wf_hex("5AA5C018011F01400118014F01ED40DB00800000000000FF0000000000230005D0"));
+  assert(sc_status.state == "Unknown" && sc_program.state == "Self Clean" && !sc_self_clean.state);
+
   // DC92-02392H (WF45T6000AW): Sanitize slot is Activewear, and byte 5 bit 6 is Alarm Off.
   TestUART t6000_uart;
   SamsungWasherComponent t6000;

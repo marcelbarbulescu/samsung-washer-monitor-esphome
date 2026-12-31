@@ -461,6 +461,14 @@ int main(int argc, char **argv) {
   assert(washer_dc92_02395a_is_dial_sweep(dryer_sweep_10.data()));
   const auto wash_idle = decode_hex("5AA5C018001E005C0100010001E680ED00800000000000FF000000000023007A99");
   assert(!washer_dc92_02395a_is_dial_sweep(wash_idle.data()));
+  auto sc_rem_blank = zero_done_frame;
+  sc_rem_blank[15] = 0x00;
+  sc_rem_blank[14] = 0x40;
+  sc_rem_blank[17] = 0x04;
+  assert(washer_dc92_02395a_panel_blank(sc_rem_blank.data(), true));
+  assert(!washer_dc92_02395a_panel_blank(sc_rem_blank.data(), false)); // Dryer: byte 17 bit 2 is Child Lock.
+  sc_rem_blank[17] = 0x00;
+  assert(!washer_dc92_02395a_panel_blank(sc_rem_blank.data(), true));
   const auto wash_r0 = decode_hex("5AA5C000001E005C0100010001CF806D00800000000000FF00000000002300DBEA");
   const auto wash_blink_on = decode_hex("5AA5C018001E005C0000000001E6808600830000000000FF000000000023007433");
   const auto wash_blink_off = decode_hex("5AA5C018001E001C000000000166008600830000000000FF000000000023007249");
