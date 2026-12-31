@@ -111,6 +111,7 @@ void SamsungWasherComponent::update() {
     this->reset_tracking_();
     publish_text(this->cycle_status_text_sensor_, "Unknown");
     publish_text(this->cycle_stage_text_sensor_, "None");
+    publish_binary(this->drum_light_binary_sensor_, false);
   }
 }
 
@@ -325,6 +326,8 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
     }
     publish_binary(this->sensor_dry_indicator_binary_sensor_, p[17] & 0x01);
     publish_binary(this->filter_check_indicator_binary_sensor_, this->filter_check_active_);
+    // Byte 29 bit 4 (0x10) reflects the interior drum lamp (waking UART even from Off when the door opens).
+    publish_binary(this->drum_light_binary_sensor_, p[29] & 0x10);
     if (settings_shown) {
       publish_binary(this->child_lock_indicator_binary_sensor_, p[17] & 0x04);
       publish_binary(this->alarm_binary_sensor_, (p[17] & 0x08) == 0);
@@ -420,6 +423,7 @@ void SamsungWasherComponent::dump_config() {
   LOG_BINARY_SENSOR("  ", "Wrinkle Prevent Indicator", this->wrinkle_prevent_indicator_binary_sensor_);
   LOG_BINARY_SENSOR("  ", "Eco Dry Indicator", this->eco_dry_indicator_binary_sensor_);
   LOG_BINARY_SENSOR("  ", "Damp Alert Indicator", this->damp_alert_indicator_binary_sensor_);
+  LOG_BINARY_SENSOR("  ", "Drum Light", this->drum_light_binary_sensor_);
   LOG_BINARY_SENSOR("  ", "Alarm", this->alarm_binary_sensor_);
   LOG_SWITCH("  ", "UART Raw Capture", this->raw_capture_switch_);
 }

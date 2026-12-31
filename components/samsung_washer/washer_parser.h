@@ -97,8 +97,8 @@ class WasherCycleStatus {
 // DC92-02395A / DC92-02392H / DC92-02401A have no cycle event byte. Bit 6 of byte 7
 // blinks while running and holds steady while idle or paused. Requiring 3 consecutive
 // blink edges within kSteadyMs prevents single power-on / power-off LED transitions
-// from pulsing Running -> Paused. On blank frames, byte 29 (masked with 0x2f so
-// 0x13/0x33 behave like 0x03/0x23) is 0x03 for Off and 0x23 during either cycle
+// from pulsing Running -> Paused. On blank frames, byte 29 (masked with 0x2f to
+// ignore the 0x10 dryer drum-light bit) is 0x03 for Off and 0x23 during either cycle
 // completion or the 2-second power-off chime; completion is only reported when a
 // running cycle reached <= 2 minutes remaining or showed End / 0 / Wrinkle Prevent.
 class WasherDc9202395aCycleStatus {

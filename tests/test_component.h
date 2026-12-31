@@ -650,7 +650,7 @@ inline void run() {
   TestUART dryer_uart;
   SamsungWasherComponent dryer;
   text_sensor::TextSensor dr_status, dr_stage, dr_program, dr_dryness, dr_temp, dr_time, dr_display;
-  binary_sensor::BinarySensor dr_wp, dr_eco, dr_damp, dr_sensor_dry, dr_filter, dr_child_lock, dr_alarm;
+  binary_sensor::BinarySensor dr_wp, dr_eco, dr_damp, dr_sensor_dry, dr_filter, dr_child_lock, dr_drum_light, dr_alarm;
   dryer.set_uart_parent(&dryer_uart);
   dryer.set_model(WasherModel::DC92_02401A);
   dryer.set_cycle_status_text_sensor(&dr_status);
@@ -666,6 +666,7 @@ inline void run() {
   dryer.set_sensor_dry_indicator_binary_sensor(&dr_sensor_dry);
   dryer.set_filter_check_indicator_binary_sensor(&dr_filter);
   dryer.set_child_lock_indicator_binary_sensor(&dr_child_lock);
+  dryer.set_drum_light_binary_sensor(&dr_drum_light);
   dryer.set_alarm_binary_sensor(&dr_alarm);
 
   // Captured frames from Samsung DVE45T6000W (DC92-02401A), including power-on Filter Check blink (byte 17 = 0x03).
@@ -679,11 +680,11 @@ inline void run() {
   feed(dryer, dryer_uart, dr_delicates);
   assert(dr_program.state == "Delicates" && dr_dryness.state == "3" && dr_temp.state == "Low");
   assert(dr_time.state == "No indicator" && dr_display.state == "0:25" && dr_stage.state == "Drying >> Cooling");
-  assert(dr_sensor_dry.state && dr_alarm.state && !dr_filter.state && !dr_child_lock.state);
+  assert(dr_sensor_dry.state && dr_drum_light.state && dr_alarm.state && !dr_filter.state && !dr_child_lock.state);
   assert(!dr_wp.state && !dr_eco.state && !dr_damp.state);
 
   feed(dryer, dryer_uart, dr_filter_blink);
-  assert(dr_sensor_dry.state && dr_filter.state && !dr_child_lock.state);
+  assert(dr_sensor_dry.state && dr_filter.state && !dr_drum_light.state && !dr_child_lock.state);
   delay(600);
   feed(dryer, dryer_uart, dr_normal);  // Dark half of the 1 Hz Filter Check blink (~400 ms lit / ~600 ms dark).
   assert(dr_filter.state);
@@ -782,13 +783,14 @@ inline void run() {
   TestUART fresh_dr_uart;
   SamsungWasherComponent fresh_dryer;
   text_sensor::TextSensor fresh_dr_status, fresh_dr_stage;
-  binary_sensor::BinarySensor fresh_dr_wp, fresh_dr_filter;
+  binary_sensor::BinarySensor fresh_dr_wp, fresh_dr_filter, fresh_dr_drum_light;
   fresh_dryer.set_uart_parent(&fresh_dr_uart);
   fresh_dryer.set_model(WasherModel::DC92_02401A);
   fresh_dryer.set_cycle_status_text_sensor(&fresh_dr_status);
   fresh_dryer.set_cycle_stage_text_sensor(&fresh_dr_stage);
   fresh_dryer.set_wrinkle_prevent_indicator_binary_sensor(&fresh_dr_wp);
   fresh_dryer.set_filter_check_indicator_binary_sensor(&fresh_dr_filter);
+  fresh_dryer.set_drum_light_binary_sensor(&fresh_dr_drum_light);
   feed(fresh_dryer, fresh_dr_uart, dr_wp_dark);
   assert(fresh_dr_status.state == "Completed" && fresh_dr_stage.state == "None" && !fresh_dr_wp.state);
   delay(600);
@@ -800,7 +802,19 @@ inline void run() {
   feed(fresh_dryer, fresh_dr_uart, completed);
   assert(fresh_dr_status.state == "Completed" && fresh_dr_stage.state == "None" && !fresh_dr_wp.state);
   feed(fresh_dryer, fresh_dr_uart, powered_off);
-  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "None");
+  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "None" && !fresh_dr_drum_light.state);
+  // Captured DVE45T6000W door-open frame while Off (byte 29 = 0x13): drum_light turns on while Off, clears on
+  // door close (0x03), and resets if UART goes silent after the ~2 min lamp timer.
+  const auto dr_door_open_off = wf_hex("5AA5C00000000000000000000000000000000000000000FF000000000013005147");
+  feed(fresh_dryer, fresh_dr_uart, dr_door_open_off);
+  assert(fresh_dr_status.state == "Off" && fresh_dr_drum_light.state);
+  feed(fresh_dryer, fresh_dr_uart, powered_off);
+  assert(fresh_dr_status.state == "Off" && !fresh_dr_drum_light.state);
+  feed(fresh_dryer, fresh_dr_uart, dr_door_open_off);
+  assert(fresh_dr_drum_light.state);
+  delay(5100);
+  fresh_dryer.update();
+  assert(!fresh_dr_drum_light.state);
   // On DC92-02401A, byte 17 bit 1 (0x02) is Filter Check rather than Door Lock, so it is not a blank panel.
   feed(fresh_dryer, fresh_dr_uart, spin_cancel_coast);
   assert(fresh_dr_status.state == "Unknown" && fresh_dr_filter.state);

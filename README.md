@@ -152,8 +152,8 @@ drum speed, door security or wash stages.
   DC92-02392H).
 - **DC92-02401A** (dryer) reports cycle status, cycle stage (`Drying`,
   `Cooling`, `Wrinkle Prevent`), dryer programs, dryness, temperature, time,
-  Wrinkle Prevent, Eco Dry, Damp Alert, Sensor Dry, filter check, child lock
-  and alarm. See the [indicator and byte mappings](#dc92-02395a-readings).
+  Wrinkle Prevent, Eco Dry, Damp Alert, Sensor Dry, filter check, child lock,
+  drum light and alarm. See the [indicator and byte mappings](#dc92-02395a-readings).
 
 ### Why cycle status can be unknown
 
@@ -420,6 +420,7 @@ Byte numbers count from 0 at the `5A` header.
 | Steam / Damp Alert indicator | `DC92-02395A` `steam_indicator` / `DC92-02401A` `damp_alert_indicator`: On when set | Byte 5 bit 6 |
 | Pre Soak / Eco Dry indicator | Washers `pre_soak_indicator` / `DC92-02401A` `eco_dry_indicator`: On when set | Byte 3 bit 5 |
 | Delay indicator | Washers only: On when set, including the dark half of its 1 Hz blink while a delayed cycle waits | Byte 3 bit 6 |
+| Drum light | `DC92-02401A` only: On while the interior drum lamp is lit (opening the door wakes UART even from `Off`; clears when closed, after the ~2 min lamp timer, or on UART timeout) | Byte 29 bit 4 |
 | Alarm | On when sound-off LED is dark (`DC92-02395A`: byte 7 bit 5; `DC92-02392H` dedicated Alarm Off button: byte 5 bit 6; `DC92-02401A`: byte 17 bit 3) | Model-specific sound-off bit clear |
 
 Rinse, spin and soil bars fill from bit 4 downward; a pattern that is not a solid bar is `Unknown`. Option, panel-on, Bubble Soak and Easy Iron are not decoded. Child lock and alarm keep their last value through Off, Completed and power-on dial-sweep frames, which turn off every setting LED.

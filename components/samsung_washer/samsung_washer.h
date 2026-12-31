@@ -72,6 +72,7 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
   SUB_BINARY_SENSOR(wrinkle_prevent_indicator)
   SUB_BINARY_SENSOR(eco_dry_indicator)
   SUB_BINARY_SENSOR(damp_alert_indicator)
+  SUB_BINARY_SENSOR(drum_light)
   SUB_BINARY_SENSOR(alarm)
 
  protected:

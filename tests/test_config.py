@@ -154,6 +154,7 @@ class ConfigTest(unittest.TestCase):
             (dc92_02395a, "sensor_dry_indicator", "DC92-02395A"),
             (dc92_02395a, "filter_check_indicator", "DC92-02395A"),
             (dc92_02395a, "eco_dry_indicator", "DC92-02395A"),
+            (dc92_02395a, "drum_light", "DC92-02395A"),
             (dc92_02392h, "steam_indicator", "DC92-02392H"),
             (dc92_02392h, "sensor_dry_indicator", "DC92-02392H"),
             (dc92_02392h, "filter_check_indicator", "DC92-02392H"),

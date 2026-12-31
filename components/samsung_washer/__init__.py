@@ -63,6 +63,7 @@ CONF_FILTER_CHECK_INDICATOR = "filter_check_indicator"
 CONF_WRINKLE_PREVENT_INDICATOR = "wrinkle_prevent_indicator"
 CONF_ECO_DRY_INDICATOR = "eco_dry_indicator"
 CONF_DAMP_ALERT_INDICATOR = "damp_alert_indicator"
+CONF_DRUM_LIGHT = "drum_light"
 CONF_ALARM = "alarm"
 
 CONF_UART_RAW_CAPTURE = "uart_raw_capture"
@@ -88,6 +89,7 @@ _DRYER_ONLY = (
     CONF_WRINKLE_PREVENT_INDICATOR,
     CONF_ECO_DRY_INDICATOR,
     CONF_DAMP_ALERT_INDICATOR,
+    CONF_DRUM_LIGHT,
 )
 MODEL_UNSUPPORTED = {
     "DC92-01950B": (
@@ -149,6 +151,7 @@ BINARY_SENSORS = (
     (CONF_WRINKLE_PREVENT_INDICATOR, "set_wrinkle_prevent_indicator_binary_sensor"),
     (CONF_ECO_DRY_INDICATOR, "set_eco_dry_indicator_binary_sensor"),
     (CONF_DAMP_ALERT_INDICATOR, "set_damp_alert_indicator_binary_sensor"),
+    (CONF_DRUM_LIGHT, "set_drum_light_binary_sensor"),
     (CONF_ALARM, "set_alarm_binary_sensor"),
 )
 
@@ -251,6 +254,9 @@ CONFIG_SCHEMA = cv.All(
             ),
             cv.Optional(CONF_DAMP_ALERT_INDICATOR): binary_sensor.binary_sensor_schema(
                 icon="mdi:water-alert-outline"
+            ),
+            cv.Optional(CONF_DRUM_LIGHT): binary_sensor.binary_sensor_schema(
+                icon="mdi:lightbulb-outline"
             ),
             cv.Optional(CONF_ALARM): binary_sensor.binary_sensor_schema(
                 icon="mdi:volume-high"

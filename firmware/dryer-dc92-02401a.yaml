@@ -76,6 +76,8 @@ samsung_washer:
     name: Eco Dry indicator
   damp_alert_indicator:
     name: Damp Alert indicator
+  drum_light:
+    name: Drum light
   alarm:
     name: Alarm
   uart_link_active:
