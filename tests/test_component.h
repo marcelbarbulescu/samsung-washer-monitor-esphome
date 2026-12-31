@@ -269,7 +269,7 @@ inline void run() {
   feed(wf, wf_uart, temperature_1);
   assert(wf_temperature.state == "Cold" && wf_rinse.state == "2");
   assert(wf_spin.state == "4" && wf_soil.state == "3" && wf_display.state == "0:48");
-  assert(wf_status.state == "Unknown" && wf_program.state == "Normal" && !wf_panel.has_state());
+  assert(wf_status.state == "Idle" && wf_program.state == "Normal" && !wf_panel.has_state());
   assert(wf_stage.state == "Wash >> Rinse >> Spin");
   assert(wf_lock.has_state() && !wf_lock.state); // Byte 17 is 0x80; bit 7 is Spin, not an icon.
   assert(wf_add_garment.has_state() && !wf_add_garment.state);
@@ -280,7 +280,7 @@ inline void run() {
   assert(wf_delay.has_state() && !wf_delay.state);
   assert(wf_alarm.has_state() && wf_alarm.state);
   feed(wf, wf_uart, rinse_0);
-  assert(wf_temperature.state == "3" && wf_rinse.state == "0" && wf_soil.state == "3");
+  assert(wf_temperature.state == "3" && wf_rinse.state == "—" && wf_soil.state == "3");
   assert(wf_stage.state == "Wash >> Spin");
   feed(wf, wf_uart, soil_5);
   assert(wf_spin.state == "High" && wf_soil.state == "Heavy" && wf_rinse.state == "1");
@@ -389,7 +389,7 @@ inline void run() {
       {"5AA5C0180018005C81180106018600ED00800000000000FF00000000002300902A", "Bedding", "3"},
       {"5AA5C018011E815C0118015B01DB00FF00800000000000FF00000000002300476E", "Sanitize", "Hot"},
       {"5AA5C018011F01400118014F01ED40DB00800000000000FF0000000000230005D0", "Self Clean", "Hot"},
-      {"5AA5C010001E004000000000400600EF00800000000000FF000000000023008CD6", "Rinse & Spin", "No indicator"},
+      {"5AA5C010001E004000000000400600EF00800000000000FF000000000023008CD6", "Rinse & Spin", "—"},
       {"5AA5C0180018005C0100410001ED00BF00800000000000FF000000000023005694", "Perm Press", "3"},
       {"5AA5C018001C005C4000000001E600E600800000000000FF000000000023004A9F", "Delicates", "Cold"},
       {"5AA5C010001F40500100010001DB00DB00800000000000FF000000000023005A28", "Quick Wash", "3"},
@@ -405,19 +405,19 @@ inline void run() {
   const auto completed = wf_hex("5AA5C00000000000000000000000000000000000000000FF0000000000230054D2");
   const auto powered_off = wf_hex("5AA5C00000000000000000000000000000000000000000FF000000000003005234");
   feed(wf, wf_uart, powered_off);
-  assert(wf_status.state == "Off" && wf_stage.state == "None");
+  assert(wf_status.state == "Off" && wf_stage.state == "Off");
   feed(wf, wf_uart, temperature_1);
-  assert(wf_status.state == "Unknown"); // Selecting a cycle before Start is not a pause.
+  assert(wf_status.state == "Idle"); // Selecting a cycle before Start is not a pause.
   // Powering off from idle (blank 0x23 chime frame) reports Off rather than Completed.
   feed(wf, wf_uart, completed);
   assert(wf_status.state == "Off");
   feed(wf, wf_uart, temperature_1);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   // Three blink edges enter Running.
   feed(wf, wf_uart, spin_dark);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   feed(wf, wf_uart, spin_lit);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   feed(wf, wf_uart, spin_dark);
   assert(wf_status.state == "Running" && wf_stage.state == "Spin");
   feed(wf, wf_uart, spin_lit);
@@ -437,17 +437,17 @@ inline void run() {
   feed(wf, wf_uart, spin_1m_dark);
   assert(wf_status.state == "Running" && wf_display.state == "0:01");
   feed(wf, wf_uart, completed);
-  assert(wf_status.state == "Completed" && wf_stage.state == "None");
+  assert(wf_status.state == "Completed" && wf_stage.state == "Done");
   feed(wf, wf_uart, spin_lit);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   delay(5100);
   wf.update();
-  assert(!wf_link.state && wf_status.state == "Unknown" && wf_stage.state == "None");
+  assert(!wf_link.state && wf_status.state == "Off" && wf_stage.state == "Off");
   // Recover completion after a UART timeout or reboot from the issue #3 end-of-cycle sequence.
   feed(wf, wf_uart, door_locked_copy);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   feed(wf, wf_uart, door_locked);
-  assert(wf_status.state == "Completed" && wf_stage.state == "None");
+  assert(wf_status.state == "Completed" && wf_stage.state == "Done");
   feed(wf, wf_uart, door_unlocked);
   assert(wf_status.state == "Completed" && !wf_lock.state);
   feed(wf, wf_uart, completed);
@@ -457,22 +457,22 @@ inline void run() {
 
   // Three edges spanning > 2 seconds must not enter Running or pulse Paused.
   feed(wf, wf_uart, spin_lit);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   delay(500);
   feed(wf, wf_uart, spin_dark);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   delay(1500);
   feed(wf, wf_uart, spin_lit);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   delay(1500);
   feed(wf, wf_uart, spin_dark);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
   delay(2000);
   feed(wf, wf_uart, spin_dark);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
 
   feed(wf, wf_uart, temperature_1);
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
 
   // Cancelling mid-spin (0:11 remaining) while door lock (byte 17 = 0x02) stays lit during coast-down
   // must report Off immediately rather than pulsing Paused after 2 seconds.
@@ -484,12 +484,12 @@ inline void run() {
   feed(wf, wf_uart, spin_dark_locked);
   assert(wf_status.state == "Running" && wf_stage.state == "Spin" && wf_display.state == "0:11" && wf_lock.state);
   feed(wf, wf_uart, spin_cancel_chime);
-  assert(wf_status.state == "Off" && wf_stage.state == "None" && wf_lock.state);
+  assert(wf_status.state == "Off" && wf_stage.state == "Off" && wf_lock.state);
   delay(2600);
   feed(wf, wf_uart, spin_cancel_coast);
-  assert(wf_status.state == "Off" && wf_stage.state == "None" && wf_lock.state);
+  assert(wf_status.state == "Off" && wf_stage.state == "Off" && wf_lock.state);
   feed(wf, wf_uart, powered_off);
-  assert(wf_status.state == "Off" && wf_stage.state == "None" && !wf_lock.state);
+  assert(wf_status.state == "Off" && wf_stage.state == "Off" && !wf_lock.state);
 
   // Cancelling with Power at 0:01 remaining (chime or muted coast-down with door lock lit) must report Off, not Completed.
   auto spin_1m_locked = spin_1m_dark;
@@ -501,9 +501,9 @@ inline void run() {
   feed(wf, wf_uart, spin_1m_lit);
   assert(wf_status.state == "Running" && wf_display.state == "0:01");
   feed(wf, wf_uart, spin_cancel_chime);
-  assert(wf_status.state == "Off" && wf_stage.state == "None" && wf_lock.state);
+  assert(wf_status.state == "Off" && wf_stage.state == "Off" && wf_lock.state);
   feed(wf, wf_uart, spin_cancel_coast);
-  assert(wf_status.state == "Off" && wf_stage.state == "None" && wf_lock.state);
+  assert(wf_status.state == "Off" && wf_stage.state == "Off" && wf_lock.state);
   feed(wf, wf_uart, powered_off);
   assert(wf_status.state == "Off" && !wf_lock.state);
 
@@ -514,7 +514,7 @@ inline void run() {
   feed(wf, wf_uart, spin_1m_lit);
   assert(wf_status.state == "Running" && wf_display.state == "0:01");
   feed(wf, wf_uart, spin_cancel_coast);
-  assert(wf_status.state == "Off" && wf_stage.state == "None" && wf_lock.state);
+  assert(wf_status.state == "Off" && wf_stage.state == "Off" && wf_lock.state);
   feed(wf, wf_uart, powered_off);
 
   // Pausing at 0:01, switching to a non-time load-sensing cycle with stage LEDs dark, and cancelling:
@@ -538,18 +538,31 @@ inline void run() {
   feed(wf, wf_uart, sensing_lit);
   feed(wf, wf_uart, sensing_dark);
   feed(wf, wf_uart, sensing_lit);
-  assert(wf_status.state == "Running" && wf_stage.state == "None");
+  assert(wf_status.state == "Running" && wf_stage.state == "Idle");
   feed(wf, wf_uart, sensing_dark);
-  assert(wf_status.state == "Running" && wf_stage.state == "None");
+  assert(wf_status.state == "Running" && wf_stage.state == "Idle" && wf_display.state == "Sensing");
+  // Captured WF45T6000AW load-sensing beat where all three digits go dark for ~200 ms mid-animation.
+  const auto sensing_blank_beat = wf_hex("5AA5C018001E001C010001000100008000830000000000FF000000000023000CAB");
+  delay(200);
+  feed(wf, wf_uart, sensing_blank_beat);
+  assert(wf_display.state == "Sensing");
+  delay(900);
+  feed(wf, wf_uart, sensing_blank_beat);
+  assert(wf_display.state == "—");
+  feed(wf, wf_uart, sensing_lit);
+  assert(wf_display.state == "Sensing");
   feed(wf, wf_uart, completed);
-  assert(wf_status.state == "Off" && wf_stage.state == "None");
+  assert(wf_status.state == "Off" && wf_stage.state == "Off");
+  // Off resets every per-cycle reading.
+  assert(wf_display.state == "Off" && wf_program.state == "Off" && wf_temperature.state == "Off");
+  assert(!wf_delay.state && !wf_pre_soak.state);
 
   // Multi-program LEDs with "0" on byte 15 is not a completion frame.
   auto multi_prog_zero = door_unlocked;
   multi_prog_zero[12] = 0x80;
   multi_prog_zero[14] = 0x80;
   feed(wf, wf_uart, sign_dc92(multi_prog_zero));
-  assert(wf_status.state == "Unknown");
+  assert(wf_status.state == "Idle");
 
   // Self Clean reminder: the 1 Hz icon blink is held, and a post-cycle reminder frame blinking the icon
   // (alone or with the Self Clean dial LED) on an otherwise dark panel neither ends Completed nor overwrites
@@ -565,11 +578,12 @@ inline void run() {
   sc.set_displayed_time_text_sensor(&sc_display);
   sc.set_self_clean_indicator_binary_sensor(&sc_self_clean);
   sc.set_alarm_binary_sensor(&sc_alarm);
+  sc.setup();
+  assert(sc_status.state == "Off" && !sc_self_clean.state && sc_alarm.state);
   auto reminder = temperature_1;
   reminder[17] |= 0x04;
   reminder = sign_dc92(reminder);
   feed(sc, sc_uart, temperature_1);
-  assert(!sc_self_clean.state && sc_alarm.state);
   feed(sc, sc_uart, reminder);
   assert(sc_self_clean.state && sc_program.state == "Normal");
   delay(1000);
@@ -587,7 +601,8 @@ inline void run() {
   icon_only = sign_dc92(icon_only);
   icon_and_dial = sign_dc92(icon_and_dial);
   feed(sc, sc_uart, icon_only);
-  assert(sc_status.state == "Completed" && sc_program.state == "Normal" && sc_self_clean.state && sc_alarm.state);
+  assert(sc_status.state == "Completed" && sc_program.state == "Normal" && sc_display.state == "End" &&
+         sc_self_clean.state && sc_alarm.state);
   feed(sc, sc_uart, wf_hex("5AA5C00000000000000000000000000000000000000000FF0000000000230054D2"));
   feed(sc, sc_uart, icon_and_dial);
   feed(sc, sc_uart, wf_hex("5AA5C00000000000000000000000000000000000000000FF0000000000230054D2"));
@@ -597,7 +612,7 @@ inline void run() {
   assert(sc_status.state == "Off" && !sc_self_clean.state);
   // Selecting the Self Clean program does not light the reminder icon (capture from #3).
   feed(sc, sc_uart, wf_hex("5AA5C018011F01400118014F01ED40DB00800000000000FF0000000000230005D0"));
-  assert(sc_status.state == "Unknown" && sc_program.state == "Self Clean" && !sc_self_clean.state);
+  assert(sc_status.state == "Idle" && sc_program.state == "Self Clean" && !sc_self_clean.state);
 
   // DC92-02392H (WF45T6000AW): Sanitize slot is Activewear, and byte 5 bit 6 is Alarm Off.
   TestUART t6000_uart;
@@ -633,18 +648,25 @@ inline void run() {
   feed(dc_washer, dc_uart, dc_lit);
   delay(1100);
   feed(dc_washer, dc_uart, dc_dark);  // Dark for over a second: no longer the flashing code.
-  assert(dc_display.state == "Unknown / non-time display");
+  assert(dc_display.state == "—");
   feed(dc_washer, dc_uart, dc_lit);
   assert(dc_display.state == "dC");
   feed(dc_washer, dc_uart, temperature_1);  // Time display clears held text so a subsequent blank frame does not echo "48".
   assert(dc_display.state == "0:48");
   delay(200);
   feed(dc_washer, dc_uart, dc_dark);
-  assert(dc_display.state == "Unknown / non-time display");
+  assert(dc_display.state == "—");
+  // Unlisted 3-character display text (e.g. "Hot") decodes generically rather than reporting "Sensing".
+  auto hot_text = dc_dark;
+  hot_text[11] = 0x76;  // H
+  hot_text[13] = 0xdc;  // o + Wash LED
+  hot_text[15] = 0xf8;  // t + Rinse LED
+  feed(dc_washer, dc_uart, sign_dc92(hot_text));
+  assert(dc_display.state == "Hot");
   feed(dc_washer, dc_uart, dc_lit);
   assert(dc_display.state == "dC");
   feed(dc_washer, dc_uart, powered_off);  // Powering off clears the held code immediately without waiting 1 s.
-  assert(dc_display.state == "Unknown / non-time display");
+  assert(dc_display.state == "Off");
 
   // DC92-02401A (DVE45T6000W dryer): native dryer programs, columns, indicators and stages.
   TestUART dryer_uart;
@@ -679,7 +701,7 @@ inline void run() {
 
   feed(dryer, dryer_uart, dr_delicates);
   assert(dr_program.state == "Delicates" && dr_dryness.state == "3" && dr_temp.state == "Low");
-  assert(dr_time.state == "No indicator" && dr_display.state == "0:25" && dr_stage.state == "Drying >> Cooling");
+  assert(dr_time.state == "—" && dr_display.state == "0:25" && dr_stage.state == "Drying >> Cooling");
   assert(dr_sensor_dry.state && dr_drum_light.state && dr_alarm.state && !dr_filter.state && !dr_child_lock.state);
   assert(!dr_wp.state && !dr_eco.state && !dr_damp.state);
 
@@ -701,8 +723,8 @@ inline void run() {
   assert(!dr_child_lock.state && dr_display.state == "0:42" && dr_stage.state == "Drying >> Cooling");
 
   feed(dryer, dryer_uart, dr_air_fluff);
-  assert(dr_program.state == "Air Fluff" && dr_time.state == "20 min" && dr_temp.state == "No indicator");
-  assert(dr_dryness.state == "No indicator" && dr_display.state == "0:20" && dr_stage.state == "Cooling");
+  assert(dr_program.state == "Air Fluff" && dr_time.state == "20 min" && dr_temp.state == "—");
+  assert(dr_dryness.state == "—" && dr_display.state == "0:20" && dr_stage.state == "Cooling");
   assert(!dr_sensor_dry.state && !dr_filter.state);
 
   // Synthesize Eco Dry (b3|=0x20), Damp Alert (b5|=0x40), Wrinkle Prevent (b7|=0x10) and "End" display.
@@ -719,7 +741,7 @@ inline void run() {
   dr_end[13] = 0x54; // n
   dr_end[15] = 0x5e; // d
   feed(dryer, dryer_uart, sign_dc92(dr_end));
-  assert(dr_display.state == "End" && dr_status.state == "Completed" && dr_stage.state == "None");
+  assert(dr_display.state == "End" && dr_status.state == "Completed" && dr_stage.state == "Done");
 
   // Start a running Drying cycle with Wrinkle Prevent enabled; a door-open error display ("dC", 0x5e / 0x39)
   // must NOT be treated as Completed or Wrinkle Prevent.
@@ -732,7 +754,7 @@ inline void run() {
   dr_run_dark[14] &= ~0x80;
   dr_run_dark = sign_dc92(dr_run_dark);
   feed(dryer, dryer_uart, dr_run_lit);
-  assert(dr_status.state == "Unknown");
+  assert(dr_status.state == "Idle");
   feed(dryer, dryer_uart, dr_run_dark);
   feed(dryer, dryer_uart, dr_run_lit);
   feed(dryer, dryer_uart, dr_run_dark);
@@ -751,7 +773,7 @@ inline void run() {
   const auto dr_wp_dark = wf_hex("5AA5C00000000000000000000000003F00000000000000FF0000000000230048D6");
   feed(dryer, dryer_uart, dr_wp_lit);
   assert(dr_status.state == "Completed" && dr_stage.state == "Wrinkle Prevent" && dr_wp.state);
-  assert(dr_display.state == "0:00");
+  assert(dr_display.state == "End");
   delay(600);
   feed(dryer, dryer_uart, dr_wp_dark);
   assert(dr_status.state == "Completed" && dr_stage.state == "Wrinkle Prevent" && dr_wp.state);
@@ -792,7 +814,7 @@ inline void run() {
   fresh_dryer.set_filter_check_indicator_binary_sensor(&fresh_dr_filter);
   fresh_dryer.set_drum_light_binary_sensor(&fresh_dr_drum_light);
   feed(fresh_dryer, fresh_dr_uart, dr_wp_dark);
-  assert(fresh_dr_status.state == "Completed" && fresh_dr_stage.state == "None" && !fresh_dr_wp.state);
+  assert(fresh_dr_status.state == "Completed" && fresh_dr_stage.state == "Done" && !fresh_dr_wp.state);
   delay(600);
   feed(fresh_dryer, fresh_dr_uart, dr_wp_lit);
   assert(fresh_dr_status.state == "Completed" && fresh_dr_stage.state == "Wrinkle Prevent" && fresh_dr_wp.state);
@@ -800,9 +822,9 @@ inline void run() {
   feed(fresh_dryer, fresh_dr_uart, dr_wp_dark);
   assert(fresh_dr_status.state == "Completed" && fresh_dr_stage.state == "Wrinkle Prevent" && fresh_dr_wp.state);
   feed(fresh_dryer, fresh_dr_uart, completed);
-  assert(fresh_dr_status.state == "Completed" && fresh_dr_stage.state == "None" && !fresh_dr_wp.state);
+  assert(fresh_dr_status.state == "Completed" && fresh_dr_stage.state == "Done" && !fresh_dr_wp.state);
   feed(fresh_dryer, fresh_dr_uart, powered_off);
-  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "None" && !fresh_dr_drum_light.state);
+  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "Off" && !fresh_dr_drum_light.state);
   // Captured DVE45T6000W door-open frame while Off (byte 29 = 0x13): drum_light turns on while Off, clears on
   // door close (0x03), and resets if UART goes silent after the ~2 min lamp timer.
   const auto dr_door_open_off = wf_hex("5AA5C00000000000000000000000000000000000000000FF000000000013005147");
@@ -817,7 +839,7 @@ inline void run() {
   assert(!fresh_dr_drum_light.state);
   // On DC92-02401A, byte 17 bit 1 (0x02) is Filter Check rather than Door Lock, so it is not a blank panel.
   feed(fresh_dryer, fresh_dr_uart, spin_cancel_coast);
-  assert(fresh_dr_status.state == "Unknown" && fresh_dr_filter.state);
+  assert(fresh_dr_status.state == "Idle" && fresh_dr_filter.state);
 
   // Blinking stage-less dryer display ("dC") stays None on both halves, and Power cancel (byte 24 = 0x03) at 0:01 is Off.
   auto dr_dc_lit = dr_dc_error;
@@ -825,9 +847,9 @@ inline void run() {
   feed(fresh_dryer, fresh_dr_uart, sign_dc92(dr_dc_lit));
   feed(fresh_dryer, fresh_dr_uart, sign_dc92(dr_dc_error));
   feed(fresh_dryer, fresh_dr_uart, sign_dc92(dr_dc_lit));
-  assert(fresh_dr_status.state == "Running" && fresh_dr_stage.state == "None");
+  assert(fresh_dr_status.state == "Running" && fresh_dr_stage.state == "Idle");
   feed(fresh_dryer, fresh_dr_uart, sign_dc92(dr_dc_error));
-  assert(fresh_dr_status.state == "Running" && fresh_dr_stage.state == "None");
+  assert(fresh_dr_status.state == "Running" && fresh_dr_stage.state == "Idle");
   auto dr_1m = dr_air_fluff;
   dr_1m[13] = 0x00;
   dr_1m[15] = 0x86; // 0:01 with Cooling LED lit
@@ -836,9 +858,9 @@ inline void run() {
   auto dr_power_off_chime = completed;
   dr_power_off_chime[24] = 0x03;
   feed(fresh_dryer, fresh_dr_uart, sign_dc92(dr_power_off_chime));
-  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "None" && !fresh_dr_filter.state);
+  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "Off" && !fresh_dr_filter.state);
   feed(fresh_dryer, fresh_dr_uart, completed);
-  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "None");
+  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "Off");
 
   // Even on a muted dryer (byte 24 = 0x00), a non-time "dC" error replacing 0:01 clears last_running_minutes_ so cancel is Off.
   auto dr_1m_dark = dr_1m;
@@ -851,7 +873,7 @@ inline void run() {
   assert(fresh_dr_status.state == "Running" && fresh_dr_stage.state == "Cooling");
   feed(fresh_dryer, fresh_dr_uart, sign_dc92(dr_dc_error));
   feed(fresh_dryer, fresh_dr_uart, completed);
-  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "None");
+  assert(fresh_dr_status.state == "Off" && fresh_dr_stage.state == "Off");
 
   std::puts("PASS: component runtime tests");
   std::exit(0);

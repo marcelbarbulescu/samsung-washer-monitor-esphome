@@ -179,7 +179,7 @@ CONFIG_SCHEMA = cv.All(
                 icon="mdi:progress-clock"
             ),
             cv.Optional(CONF_PROGRAM_INDICATOR): text_sensor.text_sensor_schema(
-                icon="mdi:washing-machine"
+                icon="mdi:tune"
             ),
             cv.Optional(CONF_TEMPERATURE_SELECTION): text_sensor.text_sensor_schema(
                 icon="mdi:thermometer"
@@ -197,7 +197,7 @@ CONFIG_SCHEMA = cv.All(
                 icon="mdi:water-percent"
             ),
             cv.Optional(CONF_TIME_SELECTION): text_sensor.text_sensor_schema(
-                icon="mdi:timer-outline"
+                icon="mdi:timer-sand"
             ),
             cv.Optional(CONF_DISPLAYED_TIME): text_sensor.text_sensor_schema(
                 icon="mdi:timer-outline"

@@ -32,6 +32,7 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
  public:
   SamsungWasherComponent() : PollingComponent(2000) {}
 
+  void setup() override;
   void loop() override;
   void update() override;
   void dump_config() override;
@@ -77,6 +78,7 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
 
  protected:
   void reset_tracking_();
+  void publish_off_state_(const uint8_t *p = nullptr);
   void handle_primary_frame_(const std::vector<uint8_t> &p);
   void handle_dc92_02395a_frame_(const std::vector<uint8_t> &p);
   void flush_raw_capture_(const char *label, std::vector<uint8_t> &buf, uint32_t last_byte_ms, bool force);
@@ -104,8 +106,9 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
   bool wrinkle_prevent_active_{false};
   bool filter_check_active_{false};
   bool delay_light_{false};
+  bool sensing_active_{false};
   bool self_clean_active_{false};
-  const char *last_stage_{"None"};
+  const char *last_stage_{"Off"};
 
   std::vector<uint8_t> primary_raw_buf_{};
   std::vector<uint8_t> secondary_raw_buf_{};

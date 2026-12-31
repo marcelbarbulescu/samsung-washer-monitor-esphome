@@ -48,6 +48,11 @@ void SamsungWasherComponent::flush_raw_capture_(const char *label, std::vector<u
   buf.clear();
 }
 
+void SamsungWasherComponent::setup() {
+  if (this->model_ != WasherModel::DC92_01950B)
+    this->publish_off_state_();
+}
+
 void SamsungWasherComponent::loop() {
   const bool raw_capture = this->raw_capture_switch_ != nullptr && this->raw_capture_switch_->state;
   if (!raw_capture) {
@@ -95,7 +100,8 @@ void SamsungWasherComponent::reset_tracking_() {
   this->wrinkle_prevent_active_ = false;
   this->filter_check_active_ = false;
   this->delay_light_ = false;
-  this->last_stage_ = "None";
+  this->sensing_active_ = false;
+  this->last_stage_ = "Off";
   this->cycle_tracker_.reset();
   this->dc92_02395a_cycle_tracker_.reset();
   this->held_text_[0] = '\0';
@@ -109,10 +115,42 @@ void SamsungWasherComponent::update() {
   if (!online) {
     this->has_primary_frame_ = false;
     this->reset_tracking_();
-    publish_text(this->cycle_status_text_sensor_, "Unknown");
-    publish_text(this->cycle_stage_text_sensor_, "None");
-    publish_binary(this->drum_light_binary_sensor_, false);
+    if (this->model_ == WasherModel::DC92_01950B) {
+      publish_text(this->cycle_status_text_sensor_, "Unknown");
+      publish_text(this->cycle_stage_text_sensor_, "None");
+    } else {
+      this->publish_off_state_();
+    }
   }
+}
+
+// Off clears every per-cycle reading. Child Lock and the chime are settings, so they keep their last value.
+void SamsungWasherComponent::publish_off_state_(const uint8_t *p) {
+  this->self_clean_active_ = false;
+  this->wrinkle_prevent_active_ = false;
+  this->filter_check_active_ = false;
+  this->delay_light_ = false;
+  this->sensing_active_ = false;
+  this->last_stage_ = "Off";
+  this->held_text_[0] = '\0';
+  for (auto *sensor : {this->cycle_status_text_sensor_, this->cycle_stage_text_sensor_,
+                       this->program_indicator_text_sensor_, this->temperature_selection_text_sensor_,
+                       this->spin_selection_text_sensor_, this->rinse_selection_text_sensor_,
+                       this->soil_selection_text_sensor_, this->dryness_selection_text_sensor_,
+                       this->time_selection_text_sensor_, this->displayed_time_text_sensor_})
+    publish_text(sensor, "Off");
+  for (auto *sensor : {this->add_garment_indicator_binary_sensor_, this->self_clean_indicator_binary_sensor_,
+                       this->sensor_dry_indicator_binary_sensor_, this->steam_indicator_binary_sensor_,
+                       this->pre_soak_indicator_binary_sensor_, this->delay_indicator_binary_sensor_,
+                       this->filter_check_indicator_binary_sensor_, this->wrinkle_prevent_indicator_binary_sensor_,
+                       this->eco_dry_indicator_binary_sensor_, this->damp_alert_indicator_binary_sensor_})
+    publish_binary(sensor, false);
+  publish_binary(this->lock_indicator_binary_sensor_, p != nullptr && (p[17] & 0x02) != 0);
+  publish_binary(this->drum_light_binary_sensor_, p != nullptr && (p[29] & 0x10) != 0);
+  if (this->child_lock_indicator_binary_sensor_ != nullptr && !this->child_lock_indicator_binary_sensor_->has_state())
+    this->child_lock_indicator_binary_sensor_->publish_state(false);
+  if (this->alarm_binary_sensor_ != nullptr && !this->alarm_binary_sensor_->has_state())
+    this->alarm_binary_sensor_->publish_state(true);
 }
 
 void SamsungWasherComponent::handle_primary_frame_(const std::vector<uint8_t> &p) {
@@ -262,8 +300,13 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
   this->dc92_02395a_cycle_tracker_.feed(p[7] & 0x40, panel_blank, p[29], minutes, end_glyph, zero_done || wp_lit, now,
                                         washer_dc92_02395a_is_power_off_blank(p.data(), has_door_lock));
   const char *status = this->dc92_02395a_cycle_tracker_.status();
+  if (std::string_view(status) == "Off") {
+    this->publish_off_state_(p.data());
+    return;
+  }
   // Off and Completed frames turn off every setting LED, so they do not show the Child Lock or sound-off setting.
-  const bool settings_shown = !panel_blank && std::string_view(status) != "Completed";
+  const bool completed = std::string_view(status) == "Completed";
+  const bool settings_shown = !panel_blank && !completed;
   publish_text(this->cycle_status_text_sensor_, status);
 
   const char *stage =
@@ -285,19 +328,20 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
   if (!panel_blank && program != nullptr)
     publish_text(this->program_indicator_text_sensor_, program);
 
-  // Non-time text (such as dC) flashes at 1 Hz with all three digits dark while the panel stays lit;
-  // hold it across a dark half of up to 1 s.
-  static constexpr uint32_t kTextHoldMs = 1000;
-  if (panel_blank || std::string_view(status) == "Completed") {
+  // Non-time text (such as dC) flashes at 1 Hz with all three digits dark while the panel stays lit, and one
+  // ~200 ms step of the load-sensing animation blanks them too; keep showing the text or Sensing through the dark frames.
+  static constexpr uint32_t kHoldMs = 1000;
+  const bool digits_lit = ((p[11] | p[13] | p[15]) & 0x7f) != 0;
+  if (!settings_shown) {
     this->held_text_[0] = '\0';
-  } else if (((p[11] | p[13] | p[15]) & 0x7f) != 0) {
+  } else if (digits_lit) {
     if (delay_hours >= 0 || minutes >= 0) {
       this->held_text_[0] = '\0';
     } else {
       washer_dc92_02395a_display_text(p[11], p[13], p[15], this->held_text_);
     }
     this->digits_lit_ms_ = now;
-  } else if (now - this->digits_lit_ms_ >= kTextHoldMs) {
+  } else if (now - this->digits_lit_ms_ >= kHoldMs) {
     this->held_text_[0] = '\0';
   }
 
@@ -358,8 +402,8 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
     publish_binary(this->pre_soak_indicator_binary_sensor_, p[3] & 0x20);
     // The Delay End light blinks in step with the status light while a delayed cycle senses the load and waits;
     // keep it on through their shared dark half, or whenever Delay End hours are on the digits.
-    this->delay_light_ = (p[3] & 0x40) != 0 || delay_hours >= 0 ||
-                         (this->delay_light_ && (p[7] & 0x40) == 0 && !panel_blank && std::string_view(status) != "Completed");
+    this->delay_light_ =
+        (p[3] & 0x40) != 0 || delay_hours >= 0 || (this->delay_light_ && (p[7] & 0x40) == 0 && settings_shown);
     publish_binary(this->delay_indicator_binary_sensor_, this->delay_light_);
     if (this->model_ == WasherModel::DC92_02392H) {
       // DC92-02392H (WF45T6000AW) uses byte 5 bit 6 for the Alarm Off LED (no Steam button).
@@ -373,7 +417,7 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
   }
 
   char display[32];
-  if (end_glyph)
+  if (completed)
     snprintf(display, sizeof(display), "End");
   else if (delay_hours >= 0)
     snprintf(display, sizeof(display), "%dh", delay_hours);
@@ -381,8 +425,11 @@ void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t
     snprintf(display, sizeof(display), "%d:%02d", minutes / 60, minutes % 60);
   else if (this->held_text_[0] != '\0')
     snprintf(display, sizeof(display), "%s", this->held_text_);
+  else if (digits_lit || (this->sensing_active_ && now - this->digits_lit_ms_ < kHoldMs))
+    snprintf(display, sizeof(display), "Sensing");  // Load-sensing segment animation.
   else
-    snprintf(display, sizeof(display), "Unknown / non-time display");
+    snprintf(display, sizeof(display), "—");
+  this->sensing_active_ = std::string_view(display) == "Sensing";
   publish_text(this->displayed_time_text_sensor_, display);
 }
 

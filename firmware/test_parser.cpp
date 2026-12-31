@@ -125,14 +125,14 @@ int main(int argc, char **argv) {
   cycle.reset(); // UART loss must also forget completion.
   expect(0, true, "Unknown");
   WasherDc9202395aCycleStatus dc92_cycle;
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Off");
   // A single power-on LED transition (0 -> 1) held steady must not trigger Running or Paused.
   dc92_cycle.feed(false, false, 0x23, 42, false, false, 0);
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Idle");
   dc92_cycle.feed(true, false, 0x23, 42, false, false, 700);
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Idle");
   dc92_cycle.feed(true, false, 0x23, 42, false, false, 700 + WasherDc9202395aCycleStatus::kSteadyMs);
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Idle");
   // Powering off from idle sends a 2-second blank 0x23 chime frame before 0x03; must report Off, not Completed.
   dc92_cycle.feed(false, true, 0x23, -1, false, false, 4000);
   assert(std::string(dc92_cycle.status()) == "Off");
@@ -142,23 +142,23 @@ int main(int argc, char **argv) {
   // Three edges stretched across >= kSteadyMs (500 -> 2000 -> 3500 = 3000 ms span) must stay Unknown.
   WasherDc9202395aCycleStatus slow_edges;
   slow_edges.feed(true, false, 0x23, 20, false, false, 0);
-  assert(std::string(slow_edges.status()) == "Unknown");
+  assert(std::string(slow_edges.status()) == "Idle");
   slow_edges.feed(false, false, 0x23, 20, false, false, 500);
-  assert(std::string(slow_edges.status()) == "Unknown");
+  assert(std::string(slow_edges.status()) == "Idle");
   slow_edges.feed(true, false, 0x23, 20, false, false, 2000);
-  assert(std::string(slow_edges.status()) == "Unknown");
+  assert(std::string(slow_edges.status()) == "Idle");
   slow_edges.feed(false, false, 0x23, 20, false, false, 3500);
-  assert(std::string(slow_edges.status()) == "Unknown");
+  assert(std::string(slow_edges.status()) == "Idle");
   slow_edges.feed(false, false, 0x23, 20, false, false, 5500);
-  assert(std::string(slow_edges.status()) == "Unknown");
+  assert(std::string(slow_edges.status()) == "Idle");
 
   // Starting a cycle requires 3 consecutive blink edges within kSteadyMs.
   dc92_cycle.feed(true, false, 0x33, 20, false, false, 7000);
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Idle");
   dc92_cycle.feed(false, false, 0x33, 20, false, false, 7500);
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Idle");
   dc92_cycle.feed(true, false, 0x33, 20, false, false, 8000);
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Idle");
   dc92_cycle.feed(false, false, 0x33, 20, false, false, 8500);
   assert(std::string(dc92_cycle.status()) == "Running");
   dc92_cycle.feed(true, false, 0x33, 20, false, false, 9000);
@@ -193,7 +193,7 @@ int main(int argc, char **argv) {
   // Fresh tracker after a restart or UART timeout still recovers Completed from end_done (single-zero frame).
   WasherDc9202395aCycleStatus recovered;
   recovered.feed(true, false, 0x23, 1, false, false, 0);
-  assert(std::string(recovered.status()) == "Unknown");
+  assert(std::string(recovered.status()) == "Idle");
   recovered.feed(false, false, 0x23, 0, false, true, 100);
   assert(std::string(recovered.status()) == "Completed");
   recovered.feed(false, true, 0x23, -1, false, false, 200);
@@ -235,9 +235,9 @@ int main(int argc, char **argv) {
   dc92_cycle.feed(false, true, 0x23, -1, false, false, 17000);
   assert(std::string(dc92_cycle.status()) == "Completed");
   dc92_cycle.feed(true, false, 0x23, 42, false, false, 17001);
-  assert(std::string(dc92_cycle.status()) == "Unknown"); // Completion does not latch through the next panel.
+  assert(std::string(dc92_cycle.status()) == "Idle"); // Completion does not latch through the next panel.
   dc92_cycle.feed(true, false, 0x23, 42, false, false, 17001 + WasherDc9202395aCycleStatus::kSteadyMs * 3);
-  assert(std::string(dc92_cycle.status()) == "Unknown"); // A steady light is not Paused before a new blink.
+  assert(std::string(dc92_cycle.status()) == "Idle"); // A steady light is not Paused before a new blink.
 
   // Explicit "End" glyph completes immediately even if Sensor Dry jumped down from > 2 minutes.
   dc92_cycle.feed(false, false, 0x23, 15, false, false, 25000);
@@ -251,11 +251,11 @@ int main(int argc, char **argv) {
   dc92_cycle.feed(false, true, 0x03, -1, false, false, 30000);
   assert(std::string(dc92_cycle.status()) == "Off");
   dc92_cycle.feed(true, false, 0x03, 42, false, false, 30001); // 0x03 only counts on a blank panel.
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Idle");
   dc92_cycle.feed(true, true, 0x00, -1, false, false, 31000); // Blank, but not a captured Off or Completed frame.
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Idle");
   dc92_cycle.reset();
-  assert(std::string(dc92_cycle.status()) == "Unknown");
+  assert(std::string(dc92_cycle.status()) == "Off");
   assert(std::string(washer_option(0x00)) == "None");
   assert(std::string(washer_option(0x08)) == "Intensive");
   assert(std::string(washer_option(0x04)) == "Prewash");
@@ -273,19 +273,19 @@ int main(int argc, char **argv) {
   assert(washer_dc92_02395a_bar_level(0x1f) == 5);
   assert(washer_dc92_02395a_bar_level(0x50) == 1); // Soil keeps 0x40 beside the bar.
   assert(washer_dc92_02395a_bar_level(0x14) == -1); // A gap is not a level.
-  assert(std::string(washer_dc92_02395a_bar_text(0)) == "0");
+  assert(std::string(washer_dc92_02395a_bar_text(0)) == "—");
   assert(std::string(washer_dc92_02395a_bar_text(5)) == "5");
-  assert(std::string(washer_dc92_02395a_bar_text(-1)) == "Unknown");
-  assert(std::string(washer_dc92_02395a_spin_text(0)) == "0");
+  assert(std::string(washer_dc92_02395a_bar_text(-1)) == "—");
+  assert(std::string(washer_dc92_02395a_spin_text(0)) == "—");
   assert(std::string(washer_dc92_02395a_spin_text(1)) == "No Spin");
   assert(std::string(washer_dc92_02395a_spin_text(4)) == "4");
   assert(std::string(washer_dc92_02395a_spin_text(5)) == "High");
-  assert(std::string(washer_dc92_02395a_spin_text(-1)) == "Unknown");
-  assert(std::string(washer_dc92_02395a_soil_text(0)) == "0");
+  assert(std::string(washer_dc92_02395a_spin_text(-1)) == "—");
+  assert(std::string(washer_dc92_02395a_soil_text(0)) == "—");
   assert(std::string(washer_dc92_02395a_soil_text(1)) == "Light");
   assert(std::string(washer_dc92_02395a_soil_text(3)) == "3");
   assert(std::string(washer_dc92_02395a_soil_text(5)) == "Heavy");
-  assert(std::string(washer_dc92_02395a_soil_text(-1)) == "Unknown");
+  assert(std::string(washer_dc92_02395a_soil_text(-1)) == "—");
   assert(washer_dc92_02395a_temperature(0, 0, 0, 0, 0) == 0);
   assert(washer_dc92_02395a_temperature(0, 0, 0, 0, 1) == 1);
   assert(washer_dc92_02395a_temperature(0, 0, 0, 1, 1) == 2);
@@ -315,7 +315,7 @@ int main(int argc, char **argv) {
   assert(std::string(washer_dc92_02395a_program(0, 0, 0, 0, 0x40)) == "Self Clean");
   assert(washer_dc92_02395a_program(0, 0, 0, 0, 0) == nullptr); // Blink.
   assert(washer_dc92_02395a_program(0, 0, 0, 0x80, 0x80) == nullptr); // Two lights.
-  assert(std::string(washer_dc92_02395a_temperature_text(0)) == "No indicator");
+  assert(std::string(washer_dc92_02395a_temperature_text(0)) == "—");
   assert(std::string(washer_dc92_02395a_temperature_text(1)) == "Cold");
   assert(std::string(washer_dc92_02395a_temperature_text(3)) == "3");
   assert(std::string(washer_dc92_02395a_temperature_text(5)) == "Hot");
@@ -432,13 +432,13 @@ int main(int argc, char **argv) {
   assert(std::string(washer_dc92_02401a_program(0, 0, 0, 0x40, 0)) == "Time Dry");
   assert(std::string(washer_dc92_02401a_program(0, 0, 0, 0, 0x40)) == "Air Fluff");
   assert(washer_dc92_02401a_program(0, 0, 0, 0, 0) == nullptr);
-  assert(std::string(washer_dc92_02401a_dryness_text(0)) == "No indicator");
+  assert(std::string(washer_dc92_02401a_dryness_text(0)) == "—");
   assert(std::string(washer_dc92_02401a_dryness_text(1)) == "Less");
   assert(std::string(washer_dc92_02401a_dryness_text(5)) == "More");
-  assert(std::string(washer_dc92_02401a_temperature_text(0)) == "No indicator");
+  assert(std::string(washer_dc92_02401a_temperature_text(0)) == "—");
   assert(std::string(washer_dc92_02401a_temperature_text(1)) == "Low");
   assert(std::string(washer_dc92_02401a_temperature_text(5)) == "High");
-  assert(std::string(washer_dc92_02401a_time_text(0)) == "No indicator");
+  assert(std::string(washer_dc92_02401a_time_text(0)) == "—");
   assert(std::string(washer_dc92_02401a_time_text(1)) == "20 min");
   assert(std::string(washer_dc92_02401a_time_text(5)) == "60 min");
   assert(washer_dc92_02395a_is_end_display(0x79, 0x54, 0x5e));
@@ -472,16 +472,16 @@ int main(int argc, char **argv) {
   const auto wash_r0 = decode_hex("5AA5C000001E005C0100010001CF806D00800000000000FF00000000002300DBEA");
   const auto wash_blink_on = decode_hex("5AA5C018001E005C0000000001E6808600830000000000FF000000000023007433");
   const auto wash_blink_off = decode_hex("5AA5C018001E001C000000000166008600830000000000FF000000000023007249");
-  assert(std::string(washer_dc92_02395a_stage(wash_idle.data(), "Unknown", "None")) == "Wash >> Rinse >> Spin");
-  assert(std::string(washer_dc92_02395a_stage(wash_blink_off.data(), "Unknown", "Wash >> Rinse >> Spin")) ==
+  assert(std::string(washer_dc92_02395a_stage(wash_idle.data(), "Idle", "Idle")) == "Wash >> Rinse >> Spin");
+  assert(std::string(washer_dc92_02395a_stage(wash_blink_off.data(), "Idle", "Wash >> Rinse >> Spin")) ==
          "Wash >> Rinse >> Spin");
-  assert(std::string(washer_dc92_02395a_stage(wash_r0.data(), "Unknown", "None")) == "Wash >> Spin");
+  assert(std::string(washer_dc92_02395a_stage(wash_r0.data(), "Idle", "Idle")) == "Wash >> Spin");
   assert(std::string(washer_dc92_02395a_stage(wash_blink_on.data(), "Running", "Wash >> Rinse >> Spin")) == "Wash");
   assert(std::string(washer_dc92_02395a_stage(wash_blink_off.data(), "Running", "Wash")) == "Wash");
   assert(std::string(washer_dc92_02395a_stage(spin_lit.data(), "Running", "Rinse")) == "Spin");
   assert(std::string(washer_dc92_02395a_stage(spin_dark.data(), "Running", "Spin")) == "Spin");
-  assert(std::string(washer_dc92_02395a_stage(spin_dark.data(), "Running", "None")) == "None");
-  assert(std::string(washer_dc92_02395a_stage(completed.data(), "Completed", "Spin")) == "None");
+  assert(std::string(washer_dc92_02395a_stage(spin_dark.data(), "Running", "Idle")) == "Idle");
+  assert(std::string(washer_dc92_02395a_stage(completed.data(), "Completed", "Spin")) == "Done");
 
   const auto dryer_normal = decode_hex("5AA5C01E000000400100010001E680DB00010000000000FF0000000000230091EF");
   const auto dryer_air_fluff = decode_hex("5AA5C0000010004000000000005B40BF00000000000000FF00000000002300B6E9");
@@ -503,19 +503,19 @@ int main(int argc, char **argv) {
   auto dryer_blink_off = dryer_normal;
   dryer_blink_off[7] &= ~0x40;
   dryer_blink_off[13] &= ~0x80; // Drying blinked off while Cooling stays solid on Blink 1.
-  assert(std::string(washer_dc92_02401a_stage(dryer_normal.data(), "Unknown", "None")) == "Drying >> Cooling");
-  assert(std::string(washer_dc92_02401a_stage(dryer_blink_off.data(), "Unknown", "Drying >> Cooling")) ==
+  assert(std::string(washer_dc92_02401a_stage(dryer_normal.data(), "Idle", "Idle")) == "Drying >> Cooling");
+  assert(std::string(washer_dc92_02401a_stage(dryer_blink_off.data(), "Idle", "Drying >> Cooling")) ==
          "Drying >> Cooling");
-  assert(std::string(washer_dc92_02401a_stage(dryer_blink_off.data(), "Unknown", "Wrinkle Prevent")) == "Cooling");
-  assert(std::string(washer_dc92_02401a_stage(dryer_air_fluff.data(), "Unknown", "None")) == "Cooling");
+  assert(std::string(washer_dc92_02401a_stage(dryer_blink_off.data(), "Idle", "Wrinkle Prevent")) == "Cooling");
+  assert(std::string(washer_dc92_02401a_stage(dryer_air_fluff.data(), "Idle", "Idle")) == "Cooling");
   assert(std::string(washer_dc92_02401a_stage(dryer_normal.data(), "Running", "Drying >> Cooling")) == "Drying");
   assert(std::string(washer_dc92_02401a_stage(dryer_air_fluff.data(), "Running", "Drying")) == "Cooling");
   assert(std::string(washer_dc92_02401a_stage(dryer_dc_error.data(), "Running", "Cooling")) == "Cooling");
-  assert(std::string(washer_dc92_02401a_stage(dryer_dc_error.data(), "Running", "None")) == "None");
+  assert(std::string(washer_dc92_02401a_stage(dryer_dc_error.data(), "Running", "Idle")) == "Idle");
   assert(std::string(washer_dc92_02401a_stage(dryer_wp_lit.data(), "Completed", "Cooling", true)) == "Wrinkle Prevent");
   assert(std::string(washer_dc92_02401a_stage(dryer_wp_dark.data(), "Completed", "Wrinkle Prevent", true)) ==
          "Wrinkle Prevent");
-  assert(std::string(washer_dc92_02401a_stage(dryer_wp_dark.data(), "Completed", "Cooling", false)) == "None");
+  assert(std::string(washer_dc92_02401a_stage(dryer_wp_dark.data(), "Completed", "Cooling", false)) == "Done");
 
   // Generic 7-segment display text (including service codes and 0/O, 5/S, 9/g homoglyphs); load-sensing outer segments are excluded.
   auto disp_text = [](uint8_t b11, uint8_t b13, uint8_t b15) -> std::string {
