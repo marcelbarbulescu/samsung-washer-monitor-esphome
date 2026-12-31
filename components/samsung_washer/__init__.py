@@ -45,6 +45,7 @@ CONF_DRYNESS_SELECTION = "dryness_selection"
 CONF_TIME_SELECTION = "time_selection"
 CONF_DISPLAYED_TIME = "displayed_time"
 CONF_OPTION = "option"
+CONF_FRAME_LOG = "frame_log"
 CONF_MODEL = "model"
 
 CONF_PANEL_ON = "panel_on"
@@ -95,6 +96,7 @@ MODEL_UNSUPPORTED = {
     "DC92-01950B": (
         CONF_CYCLE_STAGE,
         CONF_SOIL_SELECTION,
+        CONF_FRAME_LOG,
         CONF_ADD_GARMENT_INDICATOR,
         CONF_SELF_CLEAN_INDICATOR,
         CONF_CHILD_LOCK_INDICATOR,
@@ -132,6 +134,7 @@ TEXT_SENSORS = (
     (CONF_TIME_SELECTION, "set_time_selection_text_sensor"),
     (CONF_DISPLAYED_TIME, "set_displayed_time_text_sensor"),
     (CONF_OPTION, "set_option_selection_text_sensor"),
+    (CONF_FRAME_LOG, "set_frame_log_text_sensor"),
 )
 
 BINARY_SENSORS = (
@@ -204,6 +207,10 @@ CONFIG_SCHEMA = cv.All(
             ),
             cv.Optional(CONF_OPTION): text_sensor.text_sensor_schema(
                 icon="mdi:tune-variant"
+            ),
+            cv.Optional(CONF_FRAME_LOG): text_sensor.text_sensor_schema(
+                icon="mdi:record-rec",
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
             cv.Optional(CONF_PANEL_ON): binary_sensor.binary_sensor_schema(
                 icon="mdi:power"

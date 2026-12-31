@@ -614,6 +614,24 @@ inline void run() {
   feed(sc, sc_uart, wf_hex("5AA5C018011F01400118014F01ED40DB00800000000000FF0000000000230005D0"));
   assert(sc_status.state == "Idle" && sc_program.state == "Self Clean" && !sc_self_clean.state);
 
+  // frame_log publishes each frame once, ignoring repeats among the last 8 logged frames (blink halves).
+  TestUART log_uart;
+  SamsungWasherComponent logged;
+  text_sensor::TextSensor frame_log;
+  logged.set_uart_parent(&log_uart);
+  logged.set_model(WasherModel::DC92_02392H);
+  logged.set_frame_log_text_sensor(&frame_log);
+  int logged_count = 0;
+  frame_log.add_on_state_callback([&](const std::string &) { ++logged_count; });
+  for (const std::vector<uint8_t> &f : {temperature_1, reminder, temperature_1, reminder, rinse_0, temperature_1})
+    feed(logged, log_uart, f);
+  assert(logged_count == 3 && frame_log.state == format_hex(rinse_0));
+  assert(frame_log.state.size() == 66);
+  // A >5 s UART silence (power-off) clears the dedup ring so the next power-on logs its full startup sequence.
+  delay(5100);
+  feed(logged, log_uart, temperature_1);
+  assert(logged_count == 4 && frame_log.state == format_hex(temperature_1));
+
   // DC92-02392H (WF45T6000AW): Sanitize slot is Activewear, and byte 5 bit 6 is Alarm Off.
   TestUART t6000_uart;
   SamsungWasherComponent t6000;

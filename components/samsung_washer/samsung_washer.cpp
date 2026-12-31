@@ -1,5 +1,6 @@
 #include "samsung_washer.h"
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 
@@ -12,6 +13,8 @@ namespace esphome::samsung_washer {
 
 static const char *const TAG = "samsung_washer";
 static const char *const RAW_TAG = "washer.raw";
+// frame_log skips frames seen among the last 8 logged ones, so 1 Hz blink halves are logged once.
+static constexpr size_t kFrameLogMemory = 8;
 
 static void publish_text(text_sensor::TextSensor *sensor, const char *value) {
   if (sensor != nullptr && (!sensor->has_state() || sensor->get_raw_state() != value))
@@ -93,7 +96,19 @@ void SamsungWasherComponent::loop() {
   }
 }
 
+// Temporary diagnostics: publish every new pin 1 frame as hex so Home Assistant history holds full cycles.
+void SamsungWasherComponent::log_frame_(const std::vector<uint8_t> &p) {
+  if (this->frame_log_text_sensor_ == nullptr ||
+      std::find(this->logged_frames_.begin(), this->logged_frames_.end(), p) != this->logged_frames_.end())
+    return;
+  if (this->logged_frames_.size() >= kFrameLogMemory)
+    this->logged_frames_.erase(this->logged_frames_.begin());
+  this->logged_frames_.push_back(p);
+  this->frame_log_text_sensor_->publish_state(format_hex(p));
+}
+
 void SamsungWasherComponent::reset_tracking_() {
+  this->logged_frames_.clear();
   this->self_clean_active_ = false;
   this->blank_pending_ = false;
   this->panel_on_known_ = false;
@@ -278,6 +293,7 @@ void SamsungWasherComponent::handle_primary_frame_(const std::vector<uint8_t> &p
 }
 
 void SamsungWasherComponent::handle_dc92_02395a_frame_(const std::vector<uint8_t> &p) {
+  this->log_frame_(p);
   if (washer_dc92_02395a_is_dial_sweep(p.data()))
     return;
   const uint32_t now = millis();
@@ -454,6 +470,7 @@ void SamsungWasherComponent::dump_config() {
   LOG_TEXT_SENSOR("  ", "Time Selection", this->time_selection_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Displayed Time", this->displayed_time_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Option", this->option_selection_text_sensor_);
+  LOG_TEXT_SENSOR("  ", "Frame Log", this->frame_log_text_sensor_);
   LOG_BINARY_SENSOR("  ", "Panel On", this->panel_on_binary_sensor_);
   LOG_BINARY_SENSOR("  ", "UART Link Active", this->link_active_binary_sensor_);
   LOG_BINARY_SENSOR("  ", "Bubble Soak Indicator", this->bubble_indicator_binary_sensor_);

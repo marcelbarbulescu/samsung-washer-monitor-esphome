@@ -56,6 +56,7 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
   SUB_TEXT_SENSOR(time_selection)
   SUB_TEXT_SENSOR(displayed_time)
   SUB_TEXT_SENSOR(option_selection)
+  SUB_TEXT_SENSOR(frame_log)
 
   SUB_BINARY_SENSOR(panel_on)
   SUB_BINARY_SENSOR(link_active)
@@ -81,6 +82,7 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
   void publish_off_state_(const uint8_t *p = nullptr);
   void handle_primary_frame_(const std::vector<uint8_t> &p);
   void handle_dc92_02395a_frame_(const std::vector<uint8_t> &p);
+  void log_frame_(const std::vector<uint8_t> &p);
   void flush_raw_capture_(const char *label, std::vector<uint8_t> &buf, uint32_t last_byte_ms, bool force);
 
   WasherModel model_{WasherModel::DC92_01950B};
@@ -110,6 +112,7 @@ class SamsungWasherComponent final : public PollingComponent, public uart::UARTD
   bool self_clean_active_{false};
   const char *last_stage_{"Off"};
 
+  std::vector<std::vector<uint8_t>> logged_frames_{};
   std::vector<uint8_t> primary_raw_buf_{};
   std::vector<uint8_t> secondary_raw_buf_{};
   uint32_t primary_raw_last_ms_{0};

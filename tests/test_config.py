@@ -143,6 +143,7 @@ class ConfigTest(unittest.TestCase):
         for config, key, model in (
             (BASE, "cycle_stage", "DC92-01950B"),
             (BASE, "soil_selection", "DC92-01950B"),
+            (BASE, "frame_log", "DC92-01950B"),
             (BASE, "dryness_selection", "DC92-01950B"),
             (BASE, "add_garment_indicator", "DC92-01950B"),
             (BASE, "self_clean_indicator", "DC92-01950B"),
